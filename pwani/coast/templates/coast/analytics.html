@@ -1,0 +1,154 @@
+{% extends 'coast/base.html' %}
+{% load static %}
+
+{% block title %}Analytics - PwaniSafe{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'coast/css/analytics.css' %}">
+{% endblock %}
+
+{% block nav_analytics %}class="active"{% endblock %}
+
+{% block content %}
+<div class="analytics-page">
+
+    <main class="analytics-main">
+        <section class="analytics-heading">
+            <h1>Environmental Health Analytics - Coastal Pollution Trends</h1>
+            <p>Real-time data visualization of environmental stewardship and reported incidents across coastal regions.</p>
+        </section>
+
+        <section class="analytics-metrics">
+            <article class="analytics-card metric">
+                <span>Total Reports</span>
+                <strong>{{ total_reports }}</strong>
+                <small>+12% from last month</small>
+            </article>
+            <article class="analytics-card metric">
+                <span>Resolved Incidents</span>
+                <strong>{{ resolved_count }}</strong>
+                <small>{{ resolved_percentage|floatformat:1 }}%</small>
+            </article>
+            <article class="analytics-card metric alert">
+                <span>Critical Alerts</span>
+                <strong>{{ critical_alerts_count }}</strong>
+                <small>Action required immediately</small>
+            </article>
+            <article class="analytics-card metric">
+                <span>Avg Response Time</span>
+                <strong>{{ avg_response_time|floatformat:1 }} hrs</strong>
+                <small>Target: 4.0 hours</small>
+            </article>
+        </section>
+
+        <section class="analytics-grid">
+            <article class="analytics-card trend-card">
+                <div class="card-title-row">
+                    <h2>Monthly Trend (Jan - Jun)</h2>
+                    <span class="legend-dot">Reports</span>
+                </div>
+                <svg class="trend-chart" viewBox="0 0 680 260" role="img" aria-label="Monthly pollution reports trend">
+                    <defs>
+                        <linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1">
+                            <stop offset="0%" stop-color="#0847a6" stop-opacity="0.22"/>
+                            <stop offset="100%" stop-color="#0847a6" stop-opacity="0"/>
+                        </linearGradient>
+                    </defs>
+                    <line x1="30" y1="220" x2="650" y2="220" stroke="#e1e9f0"/>
+                    <line x1="30" y1="160" x2="650" y2="160" stroke="#eef3f7"/>
+                    <line x1="30" y1="100" x2="650" y2="100" stroke="#eef3f7"/>
+                    <polygon points="{{ polygon_points }}" fill="url(#trendFill)"/>
+                    <polyline points="{{ polyline_points }}" fill="none" stroke="#0847a6" stroke-width="5"/>
+                    <g fill="#0847a6">
+                        {% for circle in circles %}
+                        <circle cx="{{ circle.cx }}" cy="{{ circle.cy }}" r="5"/>
+                        {% endfor %}
+                    </g>
+                    <g fill="#697c8d" font-size="18">
+                        <text x="20" y="248">Jan</text><text x="132" y="248">Feb</text><text x="252" y="248">Mar</text>
+                        <text x="372" y="248">Apr</text><text x="492" y="248">May</text><text x="630" y="248">Jun</text>
+                    </g>
+                </svg>
+            </article>
+
+            <article class="analytics-card distribution-card">
+                <h2>Pollution Distribution</h2>
+                {% for item in dist_data %}
+                <div class="bar-row">
+                    <span>{{ item.name }}</span>
+                    <div class="bar-track">
+                        <div style="width:{{ item.percentage }}%;"></div>
+                    </div>
+                    <b>{{ item.percentage }}%</b>
+                </div>
+                {% endfor %}
+            </article>
+        </section>
+
+        <section class="analytics-lower-grid">
+            <aside class="regional-card">
+                <h2>Regional Impact</h2>
+                <div class="region-row"><strong>North Coast</strong><span>{{ north_coast_count }} reports</span></div>
+                <div class="region-row"><strong>South Coast</strong><span>{{ south_coast_count }} reports</span></div>
+                <div class="region-row"><strong>Marine Parks</strong><span>{{ marine_parks_count }} reports</span></div>
+                {% if other_regions_count > 0 %}
+                <div class="region-row"><strong>Other Regions</strong><span>{{ other_regions_count }} reports</span></div>
+                {% endif %}
+                <div class="region-map"></div>
+            </aside>
+
+            <article class="analytics-card table-card">
+                <h2>High-Impact Areas</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Location</th>
+                            <th>Total Reports</th>
+                            <th>Unresolved</th>
+                            <th>Last Incident</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for area in high_impact_areas %}
+                        <tr>
+                            <td>{{ area.location }}</td>
+                            <td>{{ area.total_count }}</td>
+                            <td>
+                                <span class="status-dot {% if area.unresolved_count > 5 %}red{% else %}blue{% endif %}">
+                                    {{ area.unresolved_count }}
+                                </span>
+                            </td>
+                            <td>{{ area.last_incident }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: #697c8d; padding: 16px;">No incident data available.</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </article>
+        </section>
+
+        <section class="export-card">
+            <div>
+                <strong>Need a formal report?</strong>
+                <p>Download the full environmental health audit for the first half of 2026, including detailed regional breakdowns and chemical analysis.</p>
+            </div>
+            <button>Export to PDF</button>
+        </section>
+    </main>
+
+    <footer class="analytics-footer">
+        <div>
+            <strong>PwaniSafe</strong>
+            <p>2026 PwaniSafe Coastal Stewardship</p>
+        </div>
+        <nav>
+            <a href="#">Contact Authorities</a>
+            <a href="#">Privacy Policy</a>
+            <a href="#">Environmental Guidelines</a>
+        </nav>
+    </footer>
+</div>
+{% endblock %}

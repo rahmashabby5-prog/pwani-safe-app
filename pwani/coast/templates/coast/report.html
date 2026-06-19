@@ -1,0 +1,167 @@
+{% extends 'coast/base.html' %}
+{% load static %}
+
+{% block title %}Report Coastal Pollution - PwaniSafe{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'coast/css/report.css' %}">
+{% endblock %}
+
+{% block nav_report %}class="active"{% endblock %}
+
+{% block content %}
+<div class="app-frame">
+
+    <section class="report-body">
+        <div class="page-heading">
+            <h1>Report Coastal Pollution</h1>
+            <p>Join our community in protecting the coastline. Your report helps authorities respond faster to environmental threats.</p>
+        </div>
+
+        <div class="report-layout">
+            <form id="pollutionReportForm" class="report-card" method="post" action="{% url 'report' %}" enctype="multipart/form-data">
+                {% csrf_token %}
+                <input type="hidden" name="ai_category" id="aiCategory" value="{{ form_data.ai_category|default:'' }}">
+                <input type="hidden" name="ai_confidence" id="aiConfidence" value="{{ form_data.ai_confidence|default:'' }}">
+
+                {% if errors %}
+                <div class="form-errors">
+                    {% for error in errors %}
+                    <p>{{ error }}</p>
+                    {% endfor %}
+                </div>
+                {% endif %}
+
+                <div class="form-group">
+                    <label for="pollutionType">Pollution Type</label>
+                    <select id="pollutionType" name="pollution_type" required>
+                        <option value="">Select the type of pollution</option>
+                        {% for value, label in pollution_type_choices %}
+                        <option value="{{ value }}" {% if form_data.pollution_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="photoUpload">Visual Evidence</label>
+                    <button type="button" class="upload-btn" id="uploadTrigger">Upload Photo</button>
+                    <div class="photo-upload-area" id="photoUploadArea">
+                        <input type="file" id="photoUpload" name="photo" accept="image/jpeg,image/png" style="display: none;" required>
+                        <div class="upload-placeholder" id="uploadPlaceholder">
+                            <span class="upload-icon">Image</span>
+                            <p>Preview area (JPG/PNG)</p>
+                        </div>
+                        <div class="photo-preview" id="photoPreview" style="display: none;">
+                            <img id="previewImage" src="#" alt="Preview">
+                            <button type="button" class="remove-photo" id="removePhoto">X</button>
+                        </div>
+                    </div>
+                    <button type="button" class="btn-ai" id="aiSuggestBtn">AI Suggest Category</button>
+                    <div class="ai-result" id="aiResult">
+                        <strong>AI Analysis Results</strong>
+                        <p id="aiSuggestionText"><b>Suggested category:</b> Plastic Waste<br><b>Confidence:</b> 78%<br><b>Alternative:</b> Mixed Litter (15%)</p>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group half">
+                        <label for="location">Location</label>
+                        <input type="text" id="location" name="location" placeholder="Beach name or GPS coordinates" value="{{ form_data.location|default:'' }}" required>
+                        <button type="button" class="btn-location" id="useMyLocationBtn">Use My Location</button>
+                    </div>
+                    <div class="form-group half">
+                        <label for="date">Date and Time</label>
+                        <input type="date" id="date" name="date" value="{{ form_data.date|default:'' }}" required>
+                        <input type="time" id="time" name="time" value="{{ form_data.time|default:'' }}" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="description">Description</label>
+                    <textarea id="description" name="description" rows="4" placeholder="Provide details about the observation..." required>{{ form_data.description|default:'' }}</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Severity Level</label>
+                    <div class="severity-options">
+                        {% for value, label in severity_choices %}
+                        {% if value != 'critical' %}
+                        <label><input type="radio" name="severity" value="{{ value }}" {% if form_data.severity == value %}checked{% endif %} required> {{ label }}</label>
+                        {% endif %}
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="reporterType">Reporter Type</label>
+                    <select id="reporterType" name="reporter_type" required>
+                        <option value="">Your role</option>
+                        {% for value, label in reporter_type_choices %}
+                        <option value="{{ value }}" {% if form_data.reporter_type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit" class="btn-submit" id="submitBtn">Send Report</button>
+            </form>
+
+            <aside class="report-aside">
+                <div class="guidance-card">
+                    <h3>Impact Guidance</h3>
+                    <p>Your reports directly influence the PwaniSafe priority queue. High-severity reports trigger immediate field inspection protocols.</p>
+                    <ul>
+                        <li>Photos must be clear and show the extent of pollution.</li>
+                        <li>GPS location helps teams arrive on site faster.</li>
+                    </ul>
+                </div>
+
+                <div class="coast-card">
+                    <div class="mini-ocean" style="position:relative;">
+                        <div class="coast-label">Goal: Clean Coastal Ecosystems</div>
+                    </div>
+                    <div class="coast-copy">
+                        <p class="weekly-label">Weekly Summary</p>
+                        <div class="summary-line"><span>Reports Resolved</span><b>24</b></div>
+                        <div style="margin-top:8px;background:#d5e4f0;border-radius:4px;height:8px;overflow:hidden;"><div style="width:75%;background:#0847a6;height:100%;border-radius:4px;"></div></div>
+                        <p style="font-size:11px;color:#5a7a8e;margin-top:6px;">75% of local reports were cleared this week.</p>
+                    </div>
+                </div>
+            </aside>
+        </div>
+
+        <div id="successMessage" class="success-message" {% if not submitted_case_number %}style="display: none;"{% endif %}>
+            <div class="success-card">
+                <span class="success-icon">OK</span>
+                <h3>Report Submitted Successfully!</h3>
+                <p id="caseNumber">Case number: {{ submitted_case_number|default:'PW-XXXXXX' }}</p>
+                <p>Thank you for reporting. An officer will review within 24 hours.</p>
+                <button onclick="window.location.href = '{% url 'report' %}'" class="btn-new-report">Submit Another Report</button>
+            </div>
+        </div>
+    </section>
+
+    <footer class="footer">
+        <strong>PwaniSafe</strong>
+        <div class="footer-links"><a href="#">Contact Authorities</a><a href="#">Privacy Policy</a><a href="#">Environmental Guidelines</a></div>
+    </footer>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'coast/js/report.js' %}?v=2"></script>
+<script>
+    const today = new Date();
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    const hours = String(today.getHours()).padStart(2, '0');
+    const minutes = String(today.getMinutes()).padStart(2, '0');
+
+    if (!document.getElementById('date').value) {
+        document.getElementById('date').value = `${yyyy}-${mm}-${dd}`;
+    }
+    if (!document.getElementById('time').value) {
+        document.getElementById('time').value = `${hours}:${minutes}`;
+    }
+</script>
+{% endblock %}

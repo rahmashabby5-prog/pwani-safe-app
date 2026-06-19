@@ -1,0 +1,31 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}PwaniSafe{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'coast/css/site.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+
+{% block site_nav %}
+<header class="site-nav">
+    <a class="site-logo" href="{% url 'home' %}">PwaniSafe</a>
+    <nav class="site-nav-links">
+        <a href="{% url 'home' %}" {% block nav_home %}{% endblock %}>Home</a>
+        <a href="{% url 'report' %}" {% block nav_report %}{% endblock %}>Report</a>
+        <a href="{% url 'analytics' %}" {% block nav_analytics %}{% endblock %}>Analytics</a>
+        <a href="{% url 'officer' %}" {% block nav_officer %}{% endblock %}>Dashboard</a>
+    </nav>
+    <a class="site-nav-login" href="{% url 'secure' %}" {% block nav_login %}{% endblock %}>Officer Login</a>
+</header>
+{% endblock site_nav %}
+
+    <main>
+        {% block content %}{% endblock %}
+    </main>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>

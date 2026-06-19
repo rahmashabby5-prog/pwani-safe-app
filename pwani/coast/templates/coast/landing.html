@@ -1,0 +1,108 @@
+{% extends 'coast/base.html' %}
+{% load static %}
+
+{% block title %}PwaniSafe - Protecting Our Shores{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'coast/css/landing.css' %}?v=2">
+{% endblock %}
+
+{% block nav_home %}class="active"{% endblock %}
+
+{% block content %}
+<div class="landing-page">
+
+    <section class="landing-hero">
+        <div class="hero-copy">
+            <span class="eyebrow">Coastal protection platform</span>
+            <h1>Protecting Our zanzibar Shores Together</h1>
+            <p>Report pollution incidents in real time, help map priority areas, and support rapid response teams protecting Kenya's coastline.</p>
+            <div class="hero-actions">
+                <a class="primary-action" href="{% url 'report' %}">Report Pollution</a>
+                <a class="secondary-action" href="{% url 'analytics' %}">View Analytics</a>
+            </div>
+        </div>
+    </section>
+
+    <div class="notice-bar">Track reports, monitor environmental activity, and coordinate cleanups with PwaniSafe.</div>
+
+    <section class="landing-stats" aria-label="PwaniSafe statistics">
+        <article class="landing-stat-card">
+            <span class="stat-icon teal">i</span>
+            <strong class="stat-number">1,284+</strong>
+            <small>Total reports submitted</small>
+        </article>
+        <article class="landing-stat-card">
+            <span class="stat-icon red">!</span>
+            <strong class="stat-number">42</strong>
+            <small>Active pollution alerts</small>
+        </article>
+        <article class="landing-stat-card">
+            <span class="stat-icon blue">t</span>
+            <strong class="stat-number">24m</strong>
+            <small>Avg response time</small>
+        </article>
+    </section>
+
+    <section class="features-section">
+        <div class="section-heading">
+            <span>Platform capabilities</span>
+            <h2>Designed for faster coastal response</h2>
+            <p>PwaniSafe connects residents, officers, and environmental teams through clear reporting workflows.</p>
+        </div>
+
+        <div class="features-grid">
+            <article class="feature-card">
+                <span class="feature-icon">01</span>
+                <h3>Incident Reports</h3>
+                <p>Submit evidence with category, location, severity, and reporter details.</p>
+            </article>
+            <article class="feature-card">
+                <span class="feature-icon">02</span>
+                <h3>AI Classification</h3>
+                <p>Suggest pollution categories from uploaded visual evidence.</p>
+            </article>
+            <article class="feature-card">
+                <span class="feature-icon">03</span>
+                <h3>Trend Analytics</h3>
+                <p>Visualize hotspots, response progress, and recurring pollution types.</p>
+            </article>
+            <article class="feature-card">
+                <span class="feature-icon">04</span>
+                <h3>Officer Review</h3>
+                <p>Move reports into a field response queue for verification and action.</p>
+            </article>
+        </div>
+    </section>
+
+    <section class="report-band">
+        <div class="report-band-copy">
+            <h2>See something? Say something.</h2>
+            <p> Every report matters. Your documentation provides the legal evidence needed to enforce environmental standards and protect our local blue economy.</p>
+            <a href="{% url 'report' %}" id="reportNowBtn">Start Report</a>
+        </div>
+        <div class="officer-photo">
+            <div class="photo-caption">PwaniSafe coastal response officer on monitoring duty</div>
+            <div class="officer-figure"></div>
+        </div>
+    </section>
+
+    <footer class="landing-footer">
+        <div>
+            <strong>PwaniSafe</strong>
+            <p>Coastal protection through community reporting and rapid response.</p>
+        </div>
+        <nav>
+            <a href="{% url 'home' %}">Home</a>
+            <a href="{% url 'report' %}">Report</a>
+            <a href="{% url 'analytics' %}">Analytics</a>
+            <a href="#">Contact</a>
+            <a href="#">Terms</a>
+        </nav>
+    </footer>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'coast/js/landing.js' %}"></script>
+{% endblock %}
