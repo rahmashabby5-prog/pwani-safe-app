@@ -10,4 +10,5 @@ urlpatterns = [
     path('officer/', views.officer, name='officer'),
     path('officer/logout/', views.officer_logout, name='officer_logout'),
     path('officer/update-status/<int:report_id>/', views.update_report_status, name='update_report_status'),
+    path('api/analyze-incident-photo/', views.analyze_incident_photo, name='analyze_incident_photo'),
 ]

@@ -1,4 +1,12 @@
 Django==5.2.14
 django-cors-headers==4.9.0
 djangorestframework==3.17.1
-mysqlclient==2.2.7
+google-genai
+numpy
+matplotlib
+tensorflow-cpu
+pillow
+gunicorn
+whitenoise
+dj-database-url
+pymysql

@@ -45,6 +45,18 @@ const aiBtn = document.getElementById('aiSuggestBtn');
 const aiResult = document.getElementById('aiResult');
 const aiText = document.getElementById('aiSuggestionText');
 
+function getCategoryDisplayName(cat) {
+    const names = {
+        'plastic_waste': 'Plastic Waste',
+        'mixed_litter': 'Mixed Beach Litter',
+        'fishing_waste': 'Fishing Waste',
+        'oil_contamination': 'Oil-like Contamination',
+        'sewage_discharge': 'Sewage Discharge',
+        'other': 'Other Pollution'
+    };
+    return names[cat] || cat;
+}
+
 aiBtn.addEventListener('click', async () => {
     const photoFile = photoInput.files[0];
 
@@ -55,43 +67,53 @@ aiBtn.addEventListener('click', async () => {
 
     aiBtn.disabled = true;
     aiBtn.textContent = 'AI Analyzing...';
+    aiResult.style.display = 'none';
 
-    setTimeout(() => {
-        const mockCategories = [
-            { category: 'Plastic Waste', confidence: 78, alt: 'Mixed Litter' },
-            { category: 'Oil Contamination', confidence: 82, alt: 'Chemical Spill' },
-            { category: 'Sewage Discharge', confidence: 75, alt: 'Organic Waste' },
-            { category: 'Fishing Waste', confidence: 71, alt: 'Plastic Waste' }
-        ];
+    try {
+        const formData = new FormData();
+        formData.append('photo', photoFile);
 
-        const randomResult = mockCategories[Math.floor(Math.random() * mockCategories.length)];
+        const response = await fetch('/api/analyze-incident-photo/', {
+            method: 'POST',
+            body: formData,
+            headers: {
+                // Include CSRF token if available on page
+                'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]')?.value || ''
+            }
+        });
 
-        const categoryMap = {
-            'Plastic Waste': 'plastic_waste',
-            'Oil Contamination': 'oil_contamination',
-            'Sewage Discharge': 'sewage_discharge',
-            'Fishing Waste': 'fishing_waste'
-        };
-        const mappedCategory = categoryMap[randomResult.category] || 'other';
+        if (!response.ok) {
+            throw new Error('Server responded with an error');
+        }
 
-        const aiCategoryField = document.getElementById('aiCategory');
-        const aiConfidenceField = document.getElementById('aiConfidence');
-        const pollutionTypeDropdown = document.getElementById('pollutionType');
+        const data = await response.json();
 
-        if (aiCategoryField) aiCategoryField.value = mappedCategory;
-        if (aiConfidenceField) aiConfidenceField.value = randomResult.confidence;
-        if (pollutionTypeDropdown) pollutionTypeDropdown.value = mappedCategory;
+        if (data.status === 'success') {
+            const aiCategoryField = document.getElementById('aiCategory');
+            const aiConfidenceField = document.getElementById('aiConfidence');
+            const pollutionTypeDropdown = document.getElementById('pollutionType');
 
-        aiText.innerHTML = `
-            <strong>Suggested category:</strong> ${randomResult.category}<br>
-            <strong>Confidence:</strong> ${randomResult.confidence}%<br>
-            <strong>Alternative:</strong> ${randomResult.alt} (15%)
-        `;
-        aiResult.style.display = 'block';
+            if (aiCategoryField) aiCategoryField.value = data.category;
+            if (aiConfidenceField) aiConfidenceField.value = data.confidence;
+            if (pollutionTypeDropdown) pollutionTypeDropdown.value = data.category;
 
+            aiText.innerHTML = `
+                <strong>Suggested category:</strong> ${getCategoryDisplayName(data.category)}<br>
+                <strong>Confidence:</strong> ${data.confidence}%<br>
+                <strong>AI Analysis:</strong> ${data.explanation}
+                ${data.alternative ? `<br><strong>Alternative:</strong> ${getCategoryDisplayName(data.alternative)}` : ''}
+            `;
+            aiResult.style.display = 'block';
+        } else {
+            alert('AI analysis failed: ' + (data.error || 'Unknown error'));
+        }
+    } catch (error) {
+        console.error('Error during AI analysis:', error);
+        alert('An error occurred while communicating with the AI service. Please try again.');
+    } finally {
         aiBtn.disabled = false;
         aiBtn.textContent = 'AI Suggest Category';
-    }, 1500);
+    }
 });
 
 const locationBtn = document.getElementById('useMyLocationBtn');

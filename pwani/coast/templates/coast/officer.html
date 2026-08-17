@@ -96,6 +96,7 @@
                                     <th>Incident ID</th>
                                     <th>Pollution Type</th>
                                     <th>Location</th>
+                                    <th>AI Verdict</th>
                                     <th>Status</th>
                                     <th>Action</th>
                                 </tr>
@@ -105,7 +106,42 @@
                                 <tr>
                                     <td>#{{ report.case_number }}</td>
                                     <td>{{ report.get_pollution_type_display }}</td>
-                                    <td>{{ report.location }}</td>
+                                    <td>
+                                        {{ report.location }}
+                                        {% if report.status != 'resolved' %}
+                                        <a href="#tracking" class="locate-map-btn" data-case="{{ report.case_number }}" title="Locate on map">
+                                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="vertical-align: middle; margin-left: 6px; color: #008c8c;">
+                                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                                <circle cx="12" cy="10" r="3"></circle>
+                                            </svg>
+                                        </a>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if report.ai_category %}
+                                            <span style="font-weight: 500; font-size: 13px;">
+                                                {% if report.ai_category == 'plastic_waste' %}Plastic Waste
+                                                {% elif report.ai_category == 'mixed_litter' %}Mixed Beach Litter
+                                                {% elif report.ai_category == 'fishing_waste' %}Fishing Waste
+                                                {% elif report.ai_category == 'oil_contamination' %}Oil-like Contamination
+                                                {% elif report.ai_category == 'sewage_discharge' %}Sewage Discharge
+                                                {% else %}Other Pollution
+                                                {% endif %}
+                                            </span>
+                                            {% if report.ai_confidence %}
+                                                <span style="display:inline-block; font-size: 10px; padding: 1px 4px; border-radius: 4px; margin-left: 4px; font-weight: bold;
+                                                    {% if report.ai_confidence >= 80 %}
+                                                        background-color: #e6fffa; color: #0b7a61; border: 1px solid #b2f5ea;
+                                                    {% else %}
+                                                        background-color: #fffaf0; color: #b7791f; border: 1px solid #feebc8;
+                                                    {% endif %}">
+                                                    {{ report.ai_confidence|floatformat:0 }}%
+                                                </span>
+                                            {% endif %}
+                                        {% else %}
+                                            <span style="color: #a0aec0; font-style: italic; font-size: 12px;">Not AI classified</span>
+                                        {% endif %}
+                                    </td>
                                     <td>
                                         {% if report.status == 'submitted' %}
                                         <span class="badge new">New</span>
@@ -130,7 +166,7 @@
                                 </tr>
                                 {% empty %}
                                 <tr>
-                                    <td colspan="5" style="text-align: center; color: #6a7f92; padding: 20px;">No reports submitted yet.</td>
+                                    <td colspan="6" style="text-align: center; color: #6a7f92; padding: 20px;">No reports submitted yet.</td>
                                 </tr>
                                 {% endfor %}
                             </tbody>

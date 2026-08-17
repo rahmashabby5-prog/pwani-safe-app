@@ -21,7 +21,7 @@ document.addEventListener('DOMContentLoaded', () => {
         return;
     }
 
-    renderHotspotStrip(hotspotStrip, reports);
+    const markerRegistry = {};
 
     if (!window.L) {
         renderStaticMap(fallbackElement, reports);
@@ -30,17 +30,55 @@ document.addEventListener('DOMContentLoaded', () => {
 
     fallbackElement.classList.add('is-hidden');
 
+    // Initialize Map with custom options
     const map = L.map(mapElement, {
         zoomControl: true,
         scrollWheelZoom: false,
     }).setView([-4.05, 39.72], 8);
 
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18,
-        attribution: '&copy; OpenStreetMap contributors',
-    }).addTo(map);
+    // Beautiful base maps (layers)
+    const voyager = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://carto.com/">CARTO</a>'
+    });
+
+    const darkMatter = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://carto.com/">CARTO</a>'
+    });
+
+    const satellite = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19,
+        attribution: '&copy; Esri &mdash; Source: Esri, i-cubed, USDA, USGS, AEX, GeoEye, Getmapping, Aerogrid, IGN, IGP, UPR-EGP, and the GIS User Community'
+    });
+
+    // Add default tile layer
+    voyager.addTo(map);
+
+    // Register base maps control
+    const baseMaps = {
+        "Voyager (Light)": voyager,
+        "Dark Matter (Dark)": darkMatter,
+        "Satellite View": satellite
+    };
+    L.control.layers(baseMaps, null, { position: 'topright' }).addTo(map);
 
     const bounds = [];
+
+    // Helper to select emojis for pollution types
+    function getPollutionEmoji(typeLabel) {
+        const type = String(typeLabel || '').toLowerCase();
+        if (type.includes('oil')) return '🛢️';
+        if (type.includes('plastic')) return '🥤';
+        if (type.includes('litter') || type.includes('mixed')) return '🚮';
+        if (type.includes('fish')) return '🎣';
+        if (type.includes('sewage')) return '☣️';
+        if (type.includes('chemical')) return '🧪';
+        if (type.includes('water')) return '🌊';
+        if (type.includes('air')) return '💨';
+        if (type.includes('noise')) return '🔊';
+        return '⚠️';
+    }
 
     reports.forEach((report) => {
         const coordinates = report.coordinates;
@@ -54,23 +92,56 @@ document.addEventListener('DOMContentLoaded', () => {
                 ? 'high'
                 : 'active';
 
+        const emoji = getPollutionEmoji(report.pollution_type);
+
         const icon = L.divIcon({
             className: '',
-            html: `<span class="pollution-marker ${severityClass}" aria-hidden="true"></span>`,
-            iconSize: [26, 26],
-            iconAnchor: [13, 26],
+            html: `
+                <div class="custom-marker-container ${severityClass}">
+                    <div class="marker-pulse-ring"></div>
+                    <div class="custom-marker-pin">
+                        <span>${emoji}</span>
+                    </div>
+                </div>
+            `,
+            iconSize: [32, 32],
+            iconAnchor: [16, 32],
+            popupAnchor: [0, -32]
         });
 
         const marker = L.marker(coordinates, { icon }).addTo(map);
-        marker.bindPopup(`
-            <div class="pollution-popup">
-                <strong>${escapeHtml(report.case_number)} - ${escapeHtml(report.pollution_type)}</strong>
-                <span>${escapeHtml(report.location)}</span>
-                <span>Severity: ${escapeHtml(report.severity)}</span>
-                <span>Status: ${escapeHtml(report.status)}</span>
+        
+        // Prepare Popup content card
+        const photoHtml = report.photo_url 
+            ? `<img class="map-popup-img" src="${escapeHtml(report.photo_url)}" alt="Pollution incident photo">` 
+            : '';
+            
+        const popupContent = `
+            <div class="map-popup-card">
+                ${photoHtml}
+                <div class="map-popup-header ${severityClass}">
+                    <b>#${escapeHtml(report.case_number)}</b>
+                    <span>${escapeHtml(report.severity)}</span>
+                </div>
+                <div class="map-popup-body">
+                    <div class="location">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align: middle; margin-right: 2px;">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
+                        ${escapeHtml(report.display_location || report.location)}
+                    </div>
+                    <div><b>Type:</b> ${escapeHtml(report.pollution_type)}</div>
+                    <div class="details"><b>Status:</b> <span class="status-badge ${escapeHtml(report.status.toLowerCase().replace(' ', '_'))}">${escapeHtml(report.status)}</span></div>
+                </div>
             </div>
-        `);
+        `;
+
+        marker.bindPopup(popupContent);
         bounds.push(coordinates);
+
+        // Registry for programmatic actions
+        markerRegistry[report.case_number] = marker;
     });
 
     if (bounds.length > 1) {
@@ -80,9 +151,40 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     setTimeout(() => map.invalidateSize(), 100);
+
+    // Function to pan/zoom map to specific incident and open popup
+    function focusOnIncident(caseNumber) {
+        const marker = markerRegistry[caseNumber];
+        if (marker) {
+            const coords = marker.getLatLng();
+            map.flyTo(coords, 13, {
+                animate: true,
+                duration: 1.2
+            });
+            marker.openPopup();
+        }
+    }
+
+    // Render hotspot strip
+    renderHotspotStrip(hotspotStrip, reports, focusOnIncident);
+
+    // Bind Locate buttons in the table
+    document.querySelectorAll('.locate-map-btn').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            const caseNum = btn.getAttribute('data-case');
+            focusOnIncident(caseNum);
+            
+            // Scroll smoothly to map card
+            const trackingSection = document.getElementById('tracking');
+            if (trackingSection) {
+                trackingSection.scrollIntoView({ behavior: 'smooth' });
+            }
+        });
+    });
 });
 
-function renderHotspotStrip(container, reports) {
+function renderHotspotStrip(container, reports, clickCallback) {
     if (!container) {
         return;
     }
@@ -95,8 +197,18 @@ function renderHotspotStrip(container, reports) {
                 : 'active';
         const label = report.display_location || report.location || 'Hotspot';
 
-        return `<span class="hotspot-chip ${severityClass}">${escapeHtml(label)} - ${escapeHtml(report.severity)}</span>`;
+        return `<span class="hotspot-chip ${severityClass}" data-case="${escapeHtml(report.case_number)}">${escapeHtml(label)} - ${escapeHtml(report.severity)}</span>`;
     }).join('');
+
+    // Attach click listeners to chips
+    container.querySelectorAll('.hotspot-chip').forEach(chip => {
+        chip.addEventListener('click', () => {
+            const caseNum = chip.getAttribute('data-case');
+            if (clickCallback) {
+                clickCallback(caseNum);
+            }
+        });
+    });
 }
 
 function renderStaticMap(container, reports) {

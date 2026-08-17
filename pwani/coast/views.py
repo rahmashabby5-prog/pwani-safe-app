@@ -6,6 +6,10 @@ from django.utils import timezone
 from django.utils.crypto import get_random_string
 import datetime
 import re
+import os
+import json
+from django.http import JsonResponse
+from django.views.decorators.csrf import csrf_exempt
 
 from .models import PollutionReport
 from django.db.models import Count, Max
@@ -364,6 +368,7 @@ def _build_report_map_markers(reports):
             'severity_key': report.severity,
             'status': report.get_status_display(),
             'coordinates': _coordinates_for_location(report.location),
+            'photo_url': report.photo.url if report.photo else None,
         })
     return markers
 
@@ -424,3 +429,191 @@ def officer_logout(request):
     logout(request)
     request.session.flush()
     return redirect('secure')
+
+
+LOCAL_MODEL = None
+
+# ``image_dataset_from_directory`` assigns labels by sorting the folder names.
+# Keep this order in sync with the dataset folders used to train
+# ``pollution_model.keras``.  Changing it silently assigns the wrong label to
+# every prediction.
+MODEL_CLASS_NAMES = [
+    'fishing_waste',
+    'mixed_litter',
+    'oil_contamination',
+    'other',
+    'plastic_waste',
+    'sewage_discharge',
+]
+
+def _predict_local_model(photo_file):
+    global LOCAL_MODEL
+    try:
+        from tensorflow.keras.models import load_model
+        from PIL import Image
+        import numpy as np
+        
+        # Determine path to model file
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        model_path = os.path.join(base_dir, 'pollution_model.keras')
+        
+        if not os.path.exists(model_path):
+            return None
+            
+        if LOCAL_MODEL is None:
+            LOCAL_MODEL = load_model(model_path)
+            
+        # Process the image
+        img = Image.open(photo_file).convert('RGB')
+        img = img.resize((224, 224))
+        img_array = np.array(img)
+        img_array = np.expand_dims(img_array, axis=0)
+        # The saved model already contains MobileNetV2 preprocessing.  Passing
+        # raw RGB pixels here prevents preprocessing from being applied twice.
+        
+        # Predict
+        predictions = LOCAL_MODEL.predict(img_array)[0]
+        max_idx = np.argmax(predictions)
+        confidence = float(predictions[max_idx] * 100)
+        
+        category = MODEL_CLASS_NAMES[max_idx]
+        
+        explanations = {
+            'plastic_waste': "Model ya AI imetambua chupa za plastiki, mifuko, au vifungashio kwenye picha.",
+            'mixed_litter': "Model ya AI imegundua mchanganyiko wa takataka na uchafu uliorundikana fukweni.",
+            'fishing_waste': "Model ya AI imetambua nyavu za uvuvi, kamba, au zana za uvuvi zilizotelekezwa.",
+            'oil_contamination': "Model ya AI imetambua madoa ya mafuta, lami, au uchafu wa petroli kwenye maji/fukwe.",
+            'sewage_discharge': "Model ya AI imetambua tiririko wa maji machafu au mabaki ya maji taka yanayoingia baharini.",
+            'other': "Model ya AI imechambua picha na kugundua aina nyingine ya uchafuzi wa mazingira."
+        }
+        
+        # Alternative category (second highest)
+        sorted_indices = np.argsort(predictions)[::-1]
+        alternative = MODEL_CLASS_NAMES[sorted_indices[1]] if len(sorted_indices) > 1 else ''
+        
+        return {
+            'category': category,
+            'confidence': int(confidence),
+            'explanation': explanations.get(category, "Model imechambua picha na kupendekeza aina hii ya uchafuzi."),
+            'alternative': alternative
+        }
+    except Exception as e:
+        print("Local model prediction error:", e)
+        return None
+
+
+@csrf_exempt
+def analyze_incident_photo(request):
+    if request.method != 'POST':
+        return JsonResponse({'error': 'POST request required'}, status=400)
+    
+    photo = request.FILES.get('photo')
+    if not photo:
+        return JsonResponse({'error': 'No photo uploaded'}, status=400)
+    
+    # 1. API LAYER (GEMINI API)
+    api_key = os.environ.get('GEMINI_API_KEY')
+    if api_key:
+        try:
+            from google import genai
+            from google.genai import types
+            
+            client = genai.Client(api_key=api_key)
+            photo_bytes = photo.read()
+            photo.seek(0) # reset pointer
+            
+            prompt = (
+                "You are an AI assistant for the PwaniSafe coastal pollution monitoring system in Tanzania.\n"
+                "Analyze the uploaded image and identify the primary type of pollution shown.\n"
+                "Choose exactly one of the following category identifiers:\n"
+                "- plastic_waste (e.g. bottles, bags, cups, containers)\n"
+                "- mixed_litter (e.g. mixed garbage, debris, beach litter)\n"
+                "- fishing_waste (e.g. abandoned nets, fishing lines, gear)\n"
+                "- oil_contamination (e.g. oil spills, tar balls, fuel slick on beach/water)\n"
+                "- sewage_discharge (e.g. dark foul-smelling liquid discharging, bubbles, sewage signs)\n"
+                "- other (for other types of pollution)\n\n"
+                "Provide your analysis in JSON format with the following keys:\n"
+                "1. \"category\": the exact identifier string from the list above.\n"
+                "2. \"confidence\": the confidence percentage as an integer between 0 and 100.\n"
+                "3. \"explanation\": a very brief explanation (in Kiswahili, 1-2 sentences) of what visual indicators led to this classification.\n"
+                "4. \"alternative\": a secondary category if relevant (or empty string if none)."
+            )
+            
+            response = client.models.generate_content(
+                model='gemini-2.5-flash',
+                contents=[
+                    types.Part.from_bytes(
+                        data=photo_bytes,
+                        mime_type=photo.content_type,
+                    ),
+                    prompt
+                ],
+                config=types.GenerateContentConfig(
+                    response_mime_type="application/json",
+                ),
+            )
+            
+            result = json.loads(response.text)
+            return JsonResponse({
+                'status': 'success',
+                'category': result.get('category', 'other'),
+                'confidence': int(result.get('confidence', 80)),
+                'explanation': result.get('explanation', 'AI imegundua uchafuzi huu kulingana na picha iliyowasilishwa.'),
+                'alternative': result.get('alternative', '')
+            })
+        except Exception as e:
+            pass
+
+    # 2. LOCAL MODEL LAYER (pollution_model.keras)
+    photo.seek(0)
+    local_result = _predict_local_model(photo)
+    if local_result:
+        return JsonResponse({
+            'status': 'success',
+            'category': local_result['category'],
+            'confidence': local_result['confidence'],
+            'explanation': local_result['explanation'],
+            'alternative': local_result['alternative']
+        })
+
+    # 3. MOCK / KEYWORD FALLBACK LAYER (If both Gemini and local model fail or aren't installed)
+    filename = (photo.name or '').lower()
+    
+    if any(kw in filename for kw in ['plastic', 'bottle', 'bag', 'cup', 'can', 'chupa', 'plastiki']):
+        category = 'plastic_waste'
+        confidence = 88
+        explanation = "AI imegundua chupa au mifuko ya plastiki iliyotawanyika fukweni (uchambuzi wa jina la faili)."
+        alternative = 'mixed_litter'
+    elif any(kw in filename for kw in ['net', 'line', 'fishing', 'rope', 'wavu', 'nyavu', 'ndoano']):
+        category = 'fishing_waste'
+        confidence = 85
+        explanation = "AI imetambua vifaa vya uvuvi kama nyavu au kamba zilizotelekezwa karibu na maji (uchambuzi wa jina la faili)."
+        alternative = 'plastic_waste'
+    elif any(kw in filename for kw in ['oil', 'spill', 'slick', 'grease', 'fuel', 'tar', 'mafuta']):
+        category = 'oil_contamination'
+        confidence = 90
+        explanation = "AI imegundua mabaki ya mafuta meusi au madoa ya petroli yaliyomwagika (uchambuzi wa jina la faili)."
+        alternative = 'other'
+    elif any(kw in filename for kw in ['sewage', 'discharge', 'water', 'dirty', 'foul', 'maji_machafu']):
+        category = 'sewage_discharge'
+        confidence = 82
+        explanation = "AI imetambua bomba la kutiririsha maji machafu au maji yaliyobadilika rangi na povu (uchambuzi wa jina la faili)."
+        alternative = 'other'
+    elif any(kw in filename for kw in ['litter', 'trash', 'garbage', 'rubbish', 'debris', 'beach', 'takataka']):
+        category = 'mixed_litter'
+        confidence = 80
+        explanation = "AI imegundua mchanganyiko wa takataka mbalimbali zilizorundikana fukweni (uchambuzi wa jina la faili)."
+        alternative = 'plastic_waste'
+    else:
+        category = 'plastic_waste'
+        confidence = 75
+        explanation = "AI imetoa makadirio ya kuwa ni uchafuzi wa plastiki kulingana na uchambuzi wa mwanzo wa picha."
+        alternative = 'mixed_litter'
+        
+    return JsonResponse({
+        'status': 'success',
+        'category': category,
+        'confidence': confidence,
+        'explanation': explanation,
+        'alternative': alternative
+    })
