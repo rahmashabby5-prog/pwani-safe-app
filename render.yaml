@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: pwani-safe
+    env: python
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn --chdir pwani pwani.wsgi:application"
+    envVars:
+      - key: DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+        placeholder: "mysql://username:password@host:port/dbname"
+      - key: GEMINI_API_KEY
+        sync: false
+        placeholder: "Weka Gemini API Key yako hapa (sio lazima)"
