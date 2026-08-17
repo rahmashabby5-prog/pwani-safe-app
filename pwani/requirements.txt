@@ -10,3 +10,4 @@ gunicorn
 whitenoise
 dj-database-url
 pymysql
+psycopg2-binary

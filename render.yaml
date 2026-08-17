@@ -1,3 +1,7 @@
+databases:
+  - name: pwani-safe-db
+    plan: free
+
 services:
   - type: web
     name: pwani-safe
@@ -10,8 +14,9 @@ services:
       - key: DJANGO_SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        sync: false
-        placeholder: "mysql://username:password@host:port/dbname"
+        fromDatabase:
+          name: pwani-safe-db
+          property: connectionString
       - key: GEMINI_API_KEY
         sync: false
         placeholder: "Weka Gemini API Key yako hapa (sio lazima)"
